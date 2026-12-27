@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Q課題 登山トラッカー</title>
+<meta name="claude:search" content="15種類の課題の進み具合を管理するツール。できた番号を入れると0〜100%で表示され、色が変わる。全体の進みは山登りで表され、締切までの1日のノルマや連続日数も分かる。">
+<style>
+:root{--bg:#eef2f7;--card:#fff;--ink:#162338;--sub:#5b687c;--line:#d5dde9;--accent:#2457c5;--l:44%;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1524;--card:#18223a;--ink:#e8eefb;--sub:#9fadc6;--line:#2d3a57;--accent:#7ea6ff;--l:60%;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1524;--card:#18223a;--ink:#e8eefb;--sub:#9fadc6;--line:#2d3a57;--accent:#7ea6ff;--l:60%;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:920px;margin:auto;padding:16px}
+h1{font-size:1.35rem;margin:4px 0 12px}
+h2{font-size:1rem;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:40px}
+button{cursor:pointer;padding:0 12px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>⛰️ Q課題 登山トラッカー</h1>
+
+<style>
+.hero{display:grid;grid-template-columns:1fr 1.3fr;gap:12px;align-items:center}
+.big{font-size:3.6rem;font-weight:800;line-height:1.1}
+.rank{font-weight:700}
+.sub{color:var(--sub);font-size:.85rem}
+svg{width:100%;height:auto;display:block}
+#climber{transition:transform .7s}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.stats div{text-align:center;padding:8px}
+.stats b{display:block;font-size:1.5rem}
+.goal{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media(max-width:560px){.hero{grid-template-columns:1fr}}
+</style>
+<section class="card hero">
+  <div>
+    <div class="sub">全体の進み</div>
+    <div class="big" id="total">0%</div>
+    <div class="rank" id="rank"></div>
+    <div class="sub" id="next"></div>
+  </div>
+  <svg viewBox="0 0 320 150" role="img" aria-label="全体の進みを山登りで表した図">
+    <path d="M0 145 L90 80 L130 100 L250 18 L320 145Z" fill="var(--line)"/>
+    <path d="M230 32 L250 18 L262 40 L250 35 L242 42Z" fill="var(--card)"/>
+    <polyline id="trail" points="14,138 90,84 130,101 250,20" fill="none" stroke="var(--sub)" stroke-width="2" stroke-dasharray="4 5"/>
+    <g id="marks" font-size="10" fill="var(--sub)" text-anchor="middle"></g>
+    <text x="272" y="20" font-size="18">🚩</text>
+    <g id="climber"><circle r="11" fill="var(--card)" stroke="var(--accent)" stroke-width="2"/><text y="5" font-size="14" text-anchor="middle">🧗</text></g>
+  </svg>
+</section>
+<section class="stats">
+  <div class="card"><b id="today">0</b><span class="sub">今日進んだ数</span></div>
+  <div class="card"><b id="streak">0日</b><span class="sub">連続で進めた日</span></div>
+  <div class="card"><b id="done">0/15</b><span class="sub">制覇した課題</span></div>
+</section>
+<section class="card goal">
+  <label for="deadline">締切日</label><input type="date" id="deadline">
+  <span id="quota">日付を入れると1日の目安が出ます</span>
+</section>
+
+<style>
+.bar-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:16px 0 8px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.task{--c:var(--line);border-left:7px solid var(--c)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pct{font-size:1.5rem;font-weight:800}
+.track{height:12px;border-radius:9px;background:var(--line);overflow:hidden;margin:4px 0}
+.fill{height:100%;width:0;background:var(--c);transition:width .5s,background .5s}
+.ctl{display:flex;gap:6px;margin-top:8px;align-items:center}
+.ctl input{width:64px;text-align:center}
+.ctl button{white-space:nowrap;padding:0 10px}
+.ctl .all{margin-left:auto;font-size:.85rem}
+.task.complete{background:color-mix(in srgb,var(--c) 14%,var(--card))}
+.viewer .ctl{display:none}
+#key[hidden]{display:none}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;width:max-content;max-width:92%;display:none;z-index:3}
+.confetti{position:fixed;top:-20px;font-size:22px;pointer-events:none;animation:fall 2s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
+</style>
+<section class="card goal" id="login" style="margin-top:10px">
+  <span id="mode">見るだけモードです。</span>
+  <input id="key" type="password" placeholder="入力する人の合言葉" aria-label="入力する人の合言葉" autocomplete="current-password">
+  <button id="unlock">入力できるようにする</button>
+</section>
+
+<div class="bar-head">
+  <h2>課題ごとの進み</h2>
+  <select id="sort" aria-label="並び順"><option value="list">元の順</option><option value="near">あと少し順</option></select>
+</div>
+<div id="list"></div>
+<p class="sub">色:灰(未着手)→ 赤 → 橙 → 黄 → 緑 → 青(もう少し)→ 🏆金(完了)</p>
+<p class="sub" id="save" role="status">読み込み中…</p>
+<div id="toast" role="status"></div>
+</main>
+
+<script>
+const TASKS=[["数B",1,10],["数II",1,2],["平面上のベクトル",1,82],["空間のベクトル",1,59],["式と曲線",1,103],["関数と極限",1,103],["青チャート",1,46],["完成古典",1,14],["完成現代文",1,8],["錬成古典",1,30],["錬成現代文",1,27],["物理特別課題",1,12],["化学セミナー",1,16],["世界史研究ノート",1,8],["世界史授業ノート",1,30]];
+const $=id=>document.getElementById(id);
+const size=t=>t[2]-t[1]+1;
+const TOTAL=TASKS.reduce((s,t)=>s+size(t),0);
+const KEY="q-kadai-v1";
+let state={items:{},deadline:{v:"",t:0}};
+
+const day=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const count=i=>{const t=TASKS[i],n=state.items[i]?.n;return Number.isFinite(n)?Math.max(0,Math.min(size(t),n-t[1]+1)):0};
+// 切り捨て:全部終わるまで100%にしない
+const pct=(a,b)=>Math.floor(a*100/b);
+const color=p=>p===0?"var(--line)":p===100?"#d9a400":`hsl(${p<75?p*1.8:135+(p-75)*3.4} 75% var(--l))`;
+
+function merge(o){
+  if(!o)return;
+  for(const [k,v] of Object.entries(o.items||{}))if(!state.items[k]||v.t>state.items[k].t)state.items[k]=v;
+  if(o.deadline&&o.deadline.t>state.deadline.t)state.deadline=o.deadline;
+}
+const KEYNAME=KEY+"-writekey";
+let writeKey="";
+try{writeKey=localStorage.getItem(KEYNAME)||"";if(writeKey)merge(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+
+let loaded=false,dirty=false,writing=false;
+const status=m=>$("save").textContent=m;
+const updated=()=>{
+  const t=Math.max(0,state.deadline.t,...Object.values(state.items).map(v=>v.t));
+  return t?"最後の入力: "+new Date(t).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"まだ入力がありません";
+};
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+  dirty=true;flush();
+}
+async function flush(){
+  if(!writeKey||!loaded||writing||!dirty)return;
+  writing=true;dirty=false;
+  try{
+    const r=await fetch("/api/progress",{method:"PUT",headers:{"x-write-key":encodeURIComponent(writeKey)},body:JSON.stringify(state)});
+    if(r.status===401){dirty=true;lock("合言葉が違います。")}
+    else if(!r.ok)throw 0;
+    else status("保存しました。"+updated());
+  }catch(e){dirty=true;status("まだ送れていません。通信できる状態で、この画面を開いたままにしてください。")}
+  writing=false;
+  if(dirty&&writeKey&&$("save").textContent.startsWith("保存しました"))flush();
+}
+async function load(){
+  try{
+    const r=await fetch("/api/progress",{cache:"no-store"});
+    if(!r.ok)throw 0;
+    merge(await r.json());if(!loaded&&writeKey)dirty=true;loaded=true;
+    render();
+    if(!writing&&!dirty)status(updated());
+    flush();
+  }catch(e){status("最新の進捗を読み込めませんでした。少し待って開き直してください。")}
+}
+function applyMode(){
+  document.body.classList.toggle("viewer",!writeKey);
+  $("mode").textContent=writeKey?"入力モードです。":"見るだけモードです。";
+  $("key").hidden=!!writeKey;
+  $("unlock").textContent=writeKey?"見るだけに戻す":"入力できるようにする";
+  $("deadline").disabled=!writeKey;
+}
+function lock(m){
+  writeKey="";try{localStorage.removeItem(KEYNAME)}catch(e){}
+  applyMode();$("mode").textContent=m||"見るだけモードです。";
+}
+
+TASKS.forEach((t,i)=>{
+  const e=document.createElement("article");e.className="card task";e.id="task"+i;
+  e.innerHTML=`<div class="top"><h2>${t[0]}</h2><span class="pct"></span></div>
+  <div class="track"><div class="fill"></div></div><div class="sub msg"></div>
+  <div class="ctl"><button class="minus" aria-label="${t[0]}を1戻す">−</button>
+  <input id="n${i}" type="number" inputmode="numeric" min="${t[1]-1}" max="${t[2]}" placeholder="番号" aria-label="${t[0]}のできた番号">
+  <button class="plus" aria-label="${t[0]}を1進める">+1</button><button class="all">全部できた</button></div>`;
+  const inp=e.querySelector("input");
+  inp.onchange=()=>set(i,inp.value===""?t[1]-1:Math.round(+inp.value));
+  e.querySelector(".minus").onclick=()=>set(i,t[1]+count(i)-2);
+  e.querySelector(".plus").onclick=()=>set(i,t[1]+count(i));
+  e.querySelector(".all").onclick=()=>set(i,t[2]);
+  $("list").append(e);
+});
+
+function set(i,n){
+  const t=TASKS[i],before=count(i),allBefore=sum();
+  n=Math.max(t[1]-1,Math.min(t[2],n));
+  const delta=n-t[1]+1-before;
+  if(!delta){render(true);return}
+  const d={...(state.items[i]?.d||{})};
+  d[day()]=(d[day()]||0)+delta;
+  state.items[i]={n,t:Date.now(),d};
+  save();render(true);
+  if(delta<0)return;
+  const p0=pct(before,size(t)),p=pct(count(i),size(t));
+  const a0=pct(allBefore,TOTAL),a=pct(sum(),TOTAL);
+  if(a===100){party(60);toast("🎉 全課題制覇!本当におつかれさま!")}
+  else if(p===100){party(30);toast(`🏆 ${t[0]} 制覇!`)}
+  else if(Math.floor(a/25)>Math.floor(a0/25)){party(20);toast(`🚩 全体の${Math.floor(a/25)*25}%を通過!`)}
+  else if(p0<50&&p>=50)toast(`${t[0]}は折り返し!`);
+  else toast(`+${delta} 前進!いい調子`);
+}
+const sum=()=>TASKS.reduce((s,_,i)=>s+count(i),0);
+
+let tt;
+function toast(m){const e=$("toast");e.textContent=m;e.style.display="block";clearTimeout(tt);tt=setTimeout(()=>e.style.display="none",2600)}
+function party(n){
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  for(let k=0;k<n;k++){const s=document.createElement("span");s.className="confetti";s.textContent=["🎉","⭐","✨","🎊"][k%4];s.style.left=Math.random()*96+"vw";s.style.animationDelay=Math.random()*.6+"s";document.body.append(s);setTimeout(()=>s.remove(),2800)}
+}
+
+const trail=$("trail"),len=trail.getTotalLength();
+[25,50,75].forEach(p=>{const q=trail.getPointAtLength(len*p/100);$("marks").insertAdjacentHTML("beforeend",`<circle cx="${q.x}" cy="${q.y}" r="3"/><text x="${q.x}" y="${q.y+16}">${p}%</text>`)});
+
+function render(force){
+  const all=sum(),a=pct(all,TOTAL);let done=0;
+  TASKS.forEach((t,i)=>{
+    const c=count(i),p=pct(c,size(t)),e=$("task"+i),left=size(t)-c;
+    if(p===100)done++;
+    e.style.setProperty("--c",color(p));e.classList.toggle("complete",p===100);
+    e.querySelector(".pct").textContent=(p===100?"🏆":"")+p+"%";
+    e.querySelector(".fill").style.width=p+"%";
+    e.querySelector(".msg").textContent=`${t[1]}〜${t[2]}番 ・ `+(left===0?"完了!":c===0?"まず1問だけやってみよう":`あと${left}`+(p>=75?"。ゴール目前!":p>=50?"。後半戦!":""));
+    const inp=$("n"+i);
+    if(force||document.activeElement!==inp)inp.value=state.items[i]?state.items[i].n:"";
+    e.style.order=$("sort").value==="near"?(left?left:9999):i;
+  });
+  $("total").textContent=a+"%";
+  $("rank").textContent=a===100?"👑 登頂成功!":a>=75?"山頂アタック中":a>=50?"8合目をめざす熟練クライマー":a>=25?"中腹まで来た登山家":a>0?"登山開始!":"ふもとで準備中";
+  const goal=a<100?Math.min(100,(Math.floor(a/10)+1)*10):100;
+  $("next").textContent=a===100?`全${TOTAL}番 完了`:`${all}/${TOTAL}番 ・ ${goal}%まであと${Math.ceil(TOTAL*goal/100)-all}`;
+  const q=trail.getPointAtLength(len*all/TOTAL);$("climber").style.transform=`translate(${q.x}px,${q.y}px)`;
+  $("done").textContent=done+"/"+TASKS.length;
+
+  const net={};Object.values(state.items).forEach(v=>Object.entries(v.d||{}).forEach(([k,n])=>net[k]=(net[k]||0)+n));
+  const todayN=Math.max(0,net[day()]||0);$("today").textContent=todayN;
+  const d=new Date();if(!todayN)d.setDate(d.getDate()-1);
+  let s=0;while(net[day(d)]>0){s++;d.setDate(d.getDate()-1)}
+  $("streak").textContent=s+"日";
+
+  const dl=state.deadline.v;
+  if(document.activeElement!==$("deadline"))$("deadline").value=dl;
+  let msg="日付を入れると1日の目安が出ます";
+  if(dl){
+    const days=Math.round((Date.parse(dl)-Date.parse(day()))/864e5)+1;
+    const start=TOTAL-all+todayN,per=Math.ceil(start/Math.max(1,days));
+    msg=all===TOTAL?"全部終わりました!":days<1?`締切を過ぎています。残り${TOTAL-all}番`:`締切日を含めてあと${days}日。今日の目安は${per}番`+(todayN>=per?" ✅ 達成!":`(あと${per-todayN})`);
+  }
+  $("quota").textContent=msg;
+}
+$("deadline").onchange=e=>{state.deadline={v:e.target.value,t:Date.now()};save();render()};
+$("sort").onchange=()=>render();
+$("unlock").onclick=async()=>{
+  if(writeKey){lock();return}
+  const k=$("key").value.trim();if(!k)return;
+  if(!loaded)await load();
+  if(!loaded)return;
+  writeKey=k;$("key").value="";applyMode();
+  try{merge(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+  render(true);
+  try{localStorage.setItem(KEYNAME,k)}catch(e){}
+  dirty=true;flush();
+};
+applyMode();render();load();
+// 開いたままでも最新にする
+setInterval(()=>{if(!document.hidden)load()},60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
+addEventListener("online",load);
+</script>
+</body>
+</html>
