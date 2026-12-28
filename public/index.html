@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Q課題 登山トラッカー</title>
-<meta name="claude:search" content="15種類の課題の進み具合を管理するツール。できた番号を入れると0〜100%で表示され、色が変わる。全体の進みは山登りで表され、締切までの1日のノルマや連続日数も分かる。">
+<meta name="claude:search" content="17種類の課題の進み具合を管理するツール。できた番号を入れると0〜100%で表示され、色が変わる。全体の進みは山登りで表され、締切までの1日のノルマや連続日数も分かる。">
 <style>
 :root{--bg:#eef2f7;--card:#fff;--ink:#162338;--sub:#5b687c;--line:#d5dde9;--accent:#2457c5;--l:44%;color-scheme:light}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1524;--card:#18223a;--ink:#e8eefb;--sub:#9fadc6;--line:#2d3a57;--accent:#7ea6ff;--l:60%;color-scheme:dark}}
@@ -57,7 +57,7 @@ svg{width:100%;height:auto;display:block}
 <section class="stats">
   <div class="card"><b id="today">0</b><span class="sub">今日進んだ数</span></div>
   <div class="card"><b id="streak">0日</b><span class="sub">連続で進めた日</span></div>
-  <div class="card"><b id="done">0/15</b><span class="sub">制覇した課題</span></div>
+  <div class="card"><b id="done">0/17</b><span class="sub">制覇した課題</span></div>
 </section>
 <section class="card goal">
   <label for="deadline">締切日</label><input type="date" id="deadline">
@@ -100,7 +100,7 @@ svg{width:100%;height:auto;display:block}
 </main>
 
 <script>
-const TASKS=[["数B",1,10],["数II",1,2],["平面上のベクトル",1,82],["空間のベクトル",1,59],["式と曲線",1,103],["関数と極限",1,103],["青チャート",1,46],["完成古典",1,14],["完成現代文",1,8],["錬成古典",1,30],["錬成現代文",1,27],["物理特別課題",1,12],["化学セミナー",1,16],["世界史研究ノート",1,8],["世界史授業ノート",1,30]];
+const TASKS=[["数B",1,10],["数II",1,2],["平面上のベクトル",1,82],["空間のベクトル",1,59],["式と曲線",1,103],["関数と極限",1,103],["青チャート",1,46],["完成古典",1,14],["完成現代文",1,8],["錬成古典",1,30],["錬成現代文",1,27],["物理特別課題",1,12],["化学セミナー",1,16],["世界史研究ノート",1,8],["世界史授業ノート",1,30],["英語unite",1,14],["英語徹底演習",1,22]];
 const $=id=>document.getElementById(id);
 const size=t=>t[2]-t[1]+1;
 const TOTAL=TASKS.reduce((s,t)=>s+size(t),0);
